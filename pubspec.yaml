@@ -9,12 +9,28 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_bloc: ^9.1.4
+  flutter_litert: ^4.5.0
+  image_picker: ^1.2.4
   material_ui: ^1.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+  image_picker_platform_interface: ^2.11.2
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/model/
+    - assets/samples/
+    - assets/licences/
+  fonts:
+    - family: IBM Plex Sans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600

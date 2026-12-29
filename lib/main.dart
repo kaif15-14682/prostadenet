@@ -1,16 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MainApp());
-}
+import 'app.dart';
+import 'content.dart';
+import 'grader.dart';
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(bundledLicences);
+  late final grader = Grader.load();
+  runApp(
+    ProstadeNetApp(
+      samples: await loadSamples(),
+      report: await loadReport(),
+      grade: (file) async => (await grader).grade(file),
+    ),
+  );
 }
