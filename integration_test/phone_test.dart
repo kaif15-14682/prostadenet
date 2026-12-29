@@ -12,13 +12,9 @@ void main() {
 
   testWidgets('opens with the first test slide graded', (tester) async {
     await app.main();
-    for (
-      var i = 0;
-      i < 100 && find.textContaining('The pathologist said').evaluate().isEmpty;
-      i++
-    ) {
+    for (var i = 0; i < 100 && find.textContaining('assigned grade').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.textContaining('The pathologist said'), findsOneWidget);
+    expect(find.textContaining('assigned grade'), findsOneWidget);
   });
 }

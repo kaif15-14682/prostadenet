@@ -1,122 +1,127 @@
 # ProstadeNet
 
-An Android app that grades prostate histopathological images from 0 to 5. The neural network runs
-on the phone, so it works offline and no image leaves the device.
+ProstadeNet is an Android app that assigns an ISUP grade from 0 to 5 to prostate histopathological
+images. The neural network runs entirely on the phone, so the app works offline and no image leaves
+the device.
 
-It continues my BSc thesis at Daffodil International University (2025):
+The app builds on my BSc research at Daffodil International University (2025):
 [ProstadeNet: A High Accuracy Fine-Tuned CNN Model for Prostate Cancer Grade Detection from Enhanced Histopathological Images](https://kaif15-14682.github.io/Personal-Portfolio/#net).
 
-**This is a research demo. It is not for diagnosis.** On 1,062 slides it had never seen, the
-network gave the same grade as the pathologist 69% of the time. The app says so on its main screen.
+**This is a research prototype. It is not for diagnostic use.** On 1,062 test slides excluded from
+training, the network matched the pathologist's grade 69% of the time. The app states this on its
+main screen.
 
 <p>
-  <img src="docs/demo.gif" width="240" alt="Tapping through test slides. The grade and the six probabilities change with each slide.">
-  <img src="docs/own-image.png" width="240" alt="A picture from the gallery, with a note that the network grades any image, whatever it shows.">
+  <img src="docs/demo.gif" width="240" alt="Selecting test slides. The grade and the six probabilities change with each slide.">
+  <img src="docs/own-image.png" width="240" alt="An image from the gallery, with a note that the network assigns a grade to any image.">
   <img src="docs/about.png" width="240" alt="The About page with the test results.">
 </p>
 
-## What it does
+## Features
 
-- Comes with 12 test slides, two of each grade, and shows the pathologist's grade next to its own.
-- Grades an image from your gallery or a new photo.
-- Shows the probability of all six grades, so you can see when the network is unsure.
-- Shows what the network sees: up to 36 close-up tiles of tissue.
+- Includes 12 test slides, two of each grade, and shows the pathologist's grade next to its own.
+- Grades an image from the gallery or a new photo.
+- Shows the probability of all six grades, so uncertain results are easy to recognise.
+- Shows the network input: up to 36 close-up tiles of tissue.
 
-## From thesis to app
+## From research to app
 
-| | Thesis network | This app |
+| | Research model | This app |
 | --- | --- | --- |
-| Goal | A grade from 0 to 5 | The same |
-| What it sees | The whole slide at 224 by 224 pixels, after a median filter, morphological opening and CLAHE | Up to 36 sharp tiles of 256 by 256 pixels |
-| Network | My own design, with 3 convolution and 6 max-pooling layers | EfficientNetV2-B0, fine-tuned |
+| Task | ISUP grade from 0 to 5 | The same |
+| Input | The whole slide at 224 by 224 pixels, with median filtering, morphological opening and CLAHE | Up to 36 tiles of 256 by 256 pixels, at higher resolution |
+| Network | Custom CNN with 3 convolutional and 6 max-pooling layers | EfficientNetV2-B0, fine-tuned |
 | Code | [`v0.1.0`](https://github.com/kaif15-14682/prostadenet/tree/v0.1.0/training) | [`training`](training) |
 
-I rebuilt the thesis network from the text of the thesis and put it in the first version of this
-app, which is kept under the tag `v0.1.0`. The thesis reports a much higher score from its own
-test. In the test below, on slides kept out of training, the rebuilt network got 36%.
+The first version of this app, tagged `v0.1.0`, runs the research model, which I re-implemented
+from its written description. The original research reports a substantially higher score on its own
+test set. In the evaluation below, on slides excluded from training, the re-implemented model
+reached an accuracy of 36%.
 
-Pathologists grade by the shape of single glands, and those are too small to see at 224 by 224
-pixels. So this version reads the tissue in sharp tiles. It also starts from a network that has
-already learned to see on everyday photos.
+Pathologists grade by the shape of individual glands, which are too small to distinguish at 224 by
+224 pixels. This version therefore analyses the tissue in higher-resolution tiles. It also uses
+transfer learning: training starts from weights pretrained on ImageNet.
 
-Running on the phone comes from the thesis too. It names "edge AI implementation" as future work.
+On-device inference also follows from the research, which names "edge AI implementation" as future
+work.
 
-## How well it works
+## Results
 
-| On the same 1,062 slides, kept out of training | Thesis network | This app |
+| On the same 1,062 slides, excluded from training | Research model | This app |
 | --- | --- | --- |
-| Same grade as the pathologist | 36% | **69%** (95% margin: 67% to 72%) |
+| Accuracy (same grade as the pathologist) | 36% | **69%** (95% confidence interval: 67% to 72%) |
 | Within one grade | 64% | 92% |
-| Quadratic kappa, where 1 is perfect and 0 is chance | 0.42 | 0.85 |
-| Kappa on Karolinska's slides alone | 0.16 | 0.84 |
-| Kappa on Radboud's slides alone | 0.36 | 0.82 |
+| Quadratic weighted kappa (1 is perfect, 0 is chance) | 0.42 | 0.85 |
+| Kappa on Karolinska slides only | 0.16 | 0.84 |
+| Kappa on Radboud slides only | 0.36 | 0.82 |
 
-Always guessing the commonest grade gets 27% right.
+As a baseline, always predicting the most common grade is correct for 27% of the slides.
 
-It still makes serious mistakes. It called 64 of the 772 slides with cancer healthy, and
-18 of the 290 healthy slides cancer. It gets fewer than half of grades 2, 3 and 4 right, and
-mostly picks a neighbouring grade instead.
+The network still makes serious errors. It graded 64 of the 772 slides with cancer as cancer-free,
+and 18 of the 290 cancer-free slides as cancerous. Fewer than half of the slides of grades 2, 3 and
+4 were graded correctly, and most of those errors were one grade off.
 
-Its confidence is a useful guide. On the 1,035 validation slides, answers it gave 90% or more
-were right 96% of the time, and answers below 60% were right 42% of the time.
+Its confidence is a useful indicator. On the 1,035 validation slides, predictions with 90%
+confidence or more were correct 96% of the time, and predictions below 60% were correct 42% of the
+time.
 
 For comparison, the best algorithms of the
 [PANDA challenge](https://doi.org/10.1038/s41591-021-01620-2) averaged a kappa of 0.93 on slides
-from the same two hospitals, and 0.86 to 0.87 on two outside sets. Specialist pathologists graded
-those slides for the test. The grades used here are rougher: the challenge's authors
+from the same two hospitals, and 0.86 to 0.87 on two external sets. Specialist pathologists graded
+those slides for the evaluation. The labels used here are less reliable: the challenge's authors
 [report](https://www.wouterbulten.nl/thesis/panda-challenge/) "substantial levels of label noise"
-in them, so no network could get them all right.
+in them, so perfect agreement is not achievable.
 
-### What it cannot do
+### Limitations
 
-- **Other zoom levels.** It only knows scans where one pixel is about 2 µm wide. At twice that
-  zoom it got 17% of 259 validation slides right, and it was still 91% sure on average. So do not
-  trust the grade of a microscope photo or a screenshot.
-- **Other hospitals.** It learned from two hospitals and was tested on the same two. It may do
-  worse on slides from anywhere else.
+- **Magnification.** The network was trained only on scans at about 2 µm per pixel. At twice that
+  magnification it graded 17% of 259 validation slides correctly, while its average confidence was
+  still 91%. Do not rely on the grade of a microscope photo or a screenshot.
+- **Other hospitals.** Training and test slides come from the same two hospitals. Performance may
+  be lower on slides from elsewhere.
 - **New patients.** The slides come from 2,113 patients, about five each, and the public files do
-  not say which belong together. Most patients in the test probably have other slides in training,
-  so it may do worse on patients it has never met.
+  not state which slides belong to the same patient. Most patients in the test set probably have
+  other slides in the training set, so performance may be lower on new patients.
 
-All the scores, and which grades it mixes up, are in
-[`metrics.json`](assets/model/metrics.json).
+All scores and the confusion matrix are in [`metrics.json`](assets/model/metrics.json).
 
-### Keeping the test honest
+### Evaluation protocol
 
-- PANDA has near-copies, most likely neighbouring cuts of the same tissue. Slides that look like
-  a validation or test slide were left out, 346 in all.
-  [`check_split.py`](training/check_split.py) checks this.
-- The network was picked on separate validation slides. It met the test slides once, at the end.
-- The scores come from the exact model file that is in the app.
+- PANDA contains near-duplicates, most likely adjacent sections of the same tissue. Slides that
+  resemble a validation or test slide were excluded, 346 in total.
+  [`check_split.py`](training/check_split.py) verifies this.
+- The network was selected on separate validation slides. The test slides were used once, at the
+  end.
+- The scores were measured with the exact model file included in the app.
 
 ## How it works
 
-1. The phone opens the file. Images above 24 megapixels, or longer than 8,192 pixels, are shrunk
-   first to save memory.
-2. [`tiles.dart`](lib/tiles.dart) cuts the image into tiles of 256 by 256 pixels and keeps the 36
-   with the most tissue. Training does the same in [`tiles.py`](training/tiles.py).
-3. An EfficientNetV2-B0 network gives each tile six scores. The slide gets the average of its
-   tiles, turned into six probabilities. The network has 5.9 million weights in a 12 MB LiteRT
+1. The app opens the file. Images above 24 megapixels, or longer than 8,192 pixels, are downscaled
+   first to limit memory use.
+2. [`tiles.dart`](lib/tiles.dart) divides the image into tiles of 256 by 256 pixels and keeps the 36
+   with the most tissue. Training uses the same method in [`tiles.py`](training/tiles.py).
+3. An EfficientNetV2-B0 network assigns six scores to each tile. The scores are averaged over the
+   slide and converted into six probabilities. The network has 5.9 million weights in a 12 MB LiteRT
    file. On an emulator, one slide takes 3 to 6 seconds.
 
-Steps 2 and 3 run in a background isolate, so the screen does not freeze. Tapping another slide
-replaces the one being graded.
+Steps 2 and 3 run in a background isolate, so the interface stays responsive. Selecting another
+slide replaces the one being graded.
 
-The screen is always in one of four states: waiting, grading, done or failed. They are a sealed
-class in a Cubit, so the code does not compile until the screen handles each one. A full Bloc would
-add event classes and nothing else, because every action here is a single call.
+The interface is always in one of four states: waiting, grading, done or failed. They are a sealed
+class in a Cubit, so the code does not compile until the interface handles each one. A full Bloc
+would only add event classes, because every action here is a single call.
 
-## Run it
+## Installation
 
 Install the APK from the [latest release](https://github.com/kaif15-14682/prostadenet/releases/latest)
-on an Android phone. To build it yourself, you need Flutter 3.50.4 and a phone or emulator.
+on an Android phone. Building from source requires Flutter 3.50.4 and a phone or emulator.
 
 ```
 flutter pub get
 flutter run
 ```
 
-## Test it
+## Testing
 
 ```
 flutter test                               # on the computer
@@ -124,14 +129,14 @@ flutter test integration_test              # on a phone or emulator
 python -m unittest discover training       # the training code
 ```
 
-The first two run the real model on all 12 test slides and check that every probability is within
-0.01 of what Python gets.
+The first two commands run the real model on all 12 test slides and verify that every probability
+is within 0.01 of the Python result.
 
-## Train it again
+## Training
 
 Download the [PANDA slides at a quarter of their full size](https://www.kaggle.com/datasets/lopuhin/panda-2020-level-1-2).
-Put the files that end in `_1.jpeg` and `train.csv` in one folder. Training took about an hour
-on an RTX 5070 Ti and needs a graphics card with 16 GB of memory.
+Place the files that end in `_1.jpeg` and `train.csv` in one folder. Training took about an hour on
+an RTX 5070 Ti and requires a GPU with 16 GB of memory.
 
 ```
 pip install -r training/requirements.txt
@@ -141,9 +146,9 @@ python training/export.py path/to/slides path/to/output
 ```
 
 On Windows, add `--extra-index-url https://download.pytorch.org/whl/cu132` to the first command.
-Without it, PyTorch installs without graphics card support.
+Without it, PyTorch installs without GPU support.
 
-The last script scores the network and replaces the model, the test slides and the test data in
+The last script evaluates the network and replaces the model, the test slides and the test data in
 this project.
 
 ## Credits and licences
@@ -155,6 +160,6 @@ this project.
   slides in `assets/samples`, which are smaller copies made by
   [lopuhin](https://www.kaggle.com/datasets/lopuhin/panda-2020-level-1-2). You may not use them
   commercially. The network was trained on these slides, so treat it the same way.
-- **Paper:** Bulten, W. and others. Artificial intelligence for diagnosis and Gleason grading of
+- **Paper:** Bulten, W. et al. Artificial intelligence for diagnosis and Gleason grading of
   prostate cancer: the PANDA challenge. *Nature Medicine* 28, 154–163 (2022).
 - **Font:** IBM Plex Sans, under the [SIL Open Font License 1.1](assets/licences/ibm_plex_sans.txt).

@@ -81,7 +81,7 @@ class _HomePageState extends State<HomePage> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(
-                      'Research demo. Not for diagnosis.',
+                      'Research prototype. Not for diagnostic use.',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ),
@@ -140,7 +140,7 @@ class _Result extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             _Glass(
-              caption: 'What the network sees',
+              caption: 'Network input',
               child: grading?.tiles == null ? null : RawImage(image: grading!.tiles),
             ),
           ],
@@ -154,23 +154,23 @@ class _Result extends StatelessWidget {
               GradingIdle() || GradingRunning() => [
                 Text('Grading', style: text.headlineLarge),
                 // No spinner: on an emulator it made the grading take 1.7 times as long.
-                Text('This runs on your phone and takes a few seconds.', style: text.bodyLarge),
+                Text('Analysis on this phone takes a few seconds.', style: text.bodyLarge),
               ],
               GradingFailed(:final problem) => [
                 Text('No grade', style: text.headlineLarge),
                 Text(switch (problem) {
                   Problem.unreadableImage =>
-                    'This phone cannot read that file as an image. Try a PNG or JPEG.',
+                    'The file could not be read as an image. Choose a PNG or JPEG.',
                   Problem.noCamera => 'The camera could not be opened. Choose an image instead.',
-                  Problem.noImage => 'That image could not be opened. Choose another one.',
+                  Problem.noImage => 'The image could not be opened. Choose another one.',
                   Problem.networkUnavailable => 'The network cannot run on this phone.',
                 }, style: text.bodyLarge),
               ],
               GradingDone(:final grading) => [
                 Text('Grade ${grading.grade}', style: text.headlineLarge),
                 Text(
-                  'Means ${gradeMeanings[grading.grade]}. '
-                  'The network is ${percent(grading.scores[grading.grade])} sure.',
+                  'Corresponds to ${gradeMeanings[grading.grade]}. '
+                  'Confidence: ${percent(grading.scores[grading.grade])}.',
                   style: text.bodyLarge,
                 ),
               ],
@@ -196,9 +196,9 @@ class _Result extends StatelessWidget {
               Expanded(
                 child: Text(
                   grading.grade == pathologist
-                      ? 'The pathologist said grade $pathologist too.'
-                      : 'The pathologist said grade $pathologist, '
-                            'so it is off by ${(grading.grade - pathologist).abs()}.',
+                      ? 'The pathologist also assigned grade $pathologist.'
+                      : 'The pathologist assigned grade $pathologist. '
+                            'Difference: ${(grading.grade - pathologist).abs()}.',
                   style: text.bodyLarge,
                 ),
               ),
@@ -206,14 +206,14 @@ class _Result extends StatelessWidget {
           )
         else if (grading != null)
           Text(
-            'The network grades any image. It cannot tell whether this is a prostate biopsy. '
-            'It only knows scans at about 2 µm per pixel.',
+            'The network assigns a grade to any image and cannot verify that it shows prostate '
+            'tissue. It was trained only on scans at about 2\u00A0µm per pixel.',
             style: text.bodyLarge,
           ),
         const SizedBox(height: 8),
         Text(
-          'It matched the pathologist on ${percent(report.accuracy)} of '
-          '${thousands(report.slides)} slides it had never seen.',
+          'Matched the pathologist on ${percent(report.accuracy)} of '
+          '${thousands(report.slides)} test slides excluded from training.',
           style: text.bodyMedium,
         ),
       ],

@@ -41,51 +41,55 @@ class AboutPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
                 body(
-                  'ProstadeNet gives a prostate biopsy a grade from 0 (no cancer) to 5 (most '
-                  'aggressive). It grew out of Sheikh Kaif’s BSc thesis at Daffodil International '
-                  'University (2025). The thesis network got 36% of the test slides right. This '
-                  'version uses a larger network that reads the tissue close up.',
+                  'ProstadeNet assigns an ISUP grade to prostate histopathological images, from 0 (no '
+                  'cancer) to 5 (most aggressive). It builds on Sheikh Kaif’s '
+                  'BSc research at Daffodil International University (2025). The research model '
+                  'graded 36% of the test slides correctly. This version uses a larger network that '
+                  'analyses the tissue at higher resolution.',
                 ),
                 body(
-                  'This is a research demo. Never use it to make a decision about anyone’s health.',
+                  'This is a research prototype. Never use it to make a decision about anyone’s health.',
                 ),
-                heading('How it was tested'),
+                heading('Evaluation'),
                 body(
-                  'On ${thousands(report.slides)} biopsies kept out of training. Slides that look like '
-                  'one of them were kept out of training too.',
+                  'Evaluated on ${thousands(report.slides)} slides excluded from training. Slides that '
+                  'resemble one of them were also excluded.',
                 ),
                 result(
                   '${percent(report.accuracy)} (${percent(report.low)} to ${percent(report.high)})',
-                  'Same grade as the pathologist. The range is the 95% margin.',
+                  'Same grade as the pathologist. The range is the 95% confidence interval.',
                 ),
                 result(percent(report.withinOne), 'Within one grade of the pathologist.'),
                 result(
                   percent(report.guessing),
-                  'What you would get by always guessing the commonest grade.',
+                  'Baseline: always predicting the most common grade.',
                 ),
                 result(
                   report.kappa.toStringAsFixed(2),
-                  'Agreement with pathologists (quadratic kappa). 1 is perfect and 0 is chance.',
+                  'Agreement with pathologists (quadratic weighted kappa). 1 is perfect and 0 is chance.',
                 ),
-                heading('What it cannot do'),
+                heading('Limitations'),
                 body(
-                  'It only knows scans where one pixel is about 2 µm wide, like the test slides. At '
-                  'another zoom it still gives a grade, and may sound sure of it, but do not trust it.',
-                ),
-                body(
-                  'It learned from two hospitals and was tested on the same two. It may do worse on '
-                  'slides from anywhere else.',
+                  'The network was trained only on scans at about 2\u00A0µm per pixel, like the test slides. '
+                  'At other magnifications it still assigns a grade, and may do so with high '
+                  'confidence, but do not rely on it.',
                 ),
                 body(
-                  'It may also do worse on new patients. The slides come from 2,113 patients, about '
-                  'five each, and the public files do not say which belong together. So most patients '
-                  'in the test probably have other slides in training.',
+                  'Training and test slides come from the same two hospitals. Performance may be lower '
+                  'on slides from elsewhere.',
                 ),
-                heading('Your images'),
                 body(
-                  'Everything runs on this phone. The app has no internet permission, so nothing you open can leave it.',
+                  'Performance may also be lower on new patients. The slides come from 2,113 patients, '
+                  'about five each, and the public files do not state which slides belong to the same '
+                  'patient. Most patients in the test set probably have other slides in the training '
+                  'set.',
                 ),
-                heading('Where the slides come from'),
+                heading('Privacy'),
+                body(
+                  'All processing runs on this phone. The app has no internet permission, so it cannot '
+                  'send your images anywhere.',
+                ),
+                heading('Data source'),
                 body(
                   'The PANDA challenge, by Radboud University Medical Center and Karolinska '
                   'Institutet. The slides are shared under CC BY-NC-SA 4.0 '
@@ -93,7 +97,7 @@ class AboutPage extends StatelessWidget {
                   'full width and height.',
                 ),
                 body(
-                  'Bulten, W. and others. Artificial intelligence for diagnosis and Gleason grading '
+                  'Bulten, W. et al. Artificial intelligence for diagnosis and Gleason grading '
                   'of prostate cancer: the PANDA challenge. Nature Medicine 28, 154–163 (2022).',
                 ),
                 const SizedBox(height: 12),

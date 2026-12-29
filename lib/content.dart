@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// What each ISUP grade stands for, as in "Means Gleason 3+3".
+/// What each ISUP grade stands for, as in "Corresponds to Gleason 3+3".
 const gradeMeanings = [
   'no cancer',
   'Gleason 3+3',

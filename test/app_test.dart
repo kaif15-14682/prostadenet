@@ -75,11 +75,11 @@ void main() {
   testWidgets('opens with the first test slide graded', (tester) async {
     await open(tester);
     expect(find.text('Grade 4'), findsOneWidget);
-    expect(find.text('Means Gleason 8. The network is 60% sure.'), findsOneWidget);
-    expect(find.text('The pathologist said grade 0, so it is off by 4.'), findsOneWidget);
-    expect(find.text('Research demo. Not for diagnosis.'), findsOneWidget);
+    expect(find.text('Corresponds to Gleason 8. Confidence: 60%.'), findsOneWidget);
+    expect(find.text('The pathologist assigned grade 0. Difference: 4.'), findsOneWidget);
+    expect(find.text('Research prototype. Not for diagnostic use.'), findsOneWidget);
     expect(
-      find.text('It matched the pathologist on 41% of 1,062 slides it had never seen.'),
+      find.text('Matched the pathologist on 41% of 1,062 test slides excluded from training.'),
       findsOneWidget,
     );
     for (final share in ['2%', '3%', '5%', '10%', '60%', '20%']) {
@@ -89,13 +89,13 @@ void main() {
 
   testWidgets('says when the network and the pathologist agree', (tester) async {
     await open(tester, grade: (_) async => const Grading(scores: [0.5, 0.1, 0.1, 0.1, 0.1, 0.1]));
-    expect(find.text('Means no cancer. The network is 50% sure.'), findsOneWidget);
-    expect(find.text('The pathologist said grade 0 too.'), findsOneWidget);
+    expect(find.text('Corresponds to no cancer. Confidence: 50%.'), findsOneWidget);
+    expect(find.text('The pathologist also assigned grade 0.'), findsOneWidget);
   });
 
   testWidgets('never rounds up to completely sure', (tester) async {
     await open(tester, grade: (_) async => const Grading(scores: [0.997, 0.003, 0, 0, 0, 0]));
-    expect(find.text('Means no cancer. The network is >99% sure.'), findsOneWidget);
+    expect(find.text('Corresponds to no cancer. Confidence: >99%.'), findsOneWidget);
     expect(find.text('>99%'), findsOneWidget);
   });
 
@@ -109,7 +109,7 @@ void main() {
       ),
     );
     await tap(tester, find.bySemanticsLabel('Test slide 12'));
-    expect(find.text('The pathologist said grade 5, so it is off by 1.'), findsOneWidget);
+    expect(find.text('The pathologist assigned grade 5. Difference: 1.'), findsOneWidget);
   });
 
   testWidgets('says that grading takes a few seconds', (tester) async {
@@ -117,7 +117,7 @@ void main() {
     final results = [Future.value(grading), second.future];
     await open(tester, grade: (_) => results.removeAt(0));
     await tap(tester, find.bySemanticsLabel('Test slide 2'));
-    expect(find.text('This runs on your phone and takes a few seconds.'), findsOneWidget);
+    expect(find.text('Analysis on this phone takes a few seconds.'), findsOneWidget);
     expect(find.text('Grade 4'), findsNothing);
 
     second.complete(grading);
@@ -130,12 +130,9 @@ void main() {
     await open(tester);
     await tap(tester, find.text('Choose image'));
     expect(find.text('Grade 4'), findsOneWidget);
-    expect(find.textContaining('The pathologist said'), findsNothing);
-    expect(
-      find.textContaining('It cannot tell whether this is a prostate biopsy.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('about 2 µm per pixel'), findsOneWidget);
+    expect(find.textContaining('The pathologist'), findsNothing);
+    expect(find.textContaining('cannot verify that it shows prostate tissue'), findsOneWidget);
+    expect(find.textContaining('about 2\u00A0µm per pixel'), findsOneWidget);
     expect(find.text('Your image'), findsOneWidget);
     expect(find.text('Slide'), findsNothing);
   });
@@ -143,7 +140,7 @@ void main() {
   testWidgets('keeps the current slide when I cancel', (tester) async {
     await open(tester);
     await tap(tester, find.text('Take photo'));
-    expect(find.text('The pathologist said grade 0, so it is off by 4.'), findsOneWidget);
+    expect(find.text('The pathologist assigned grade 0. Difference: 4.'), findsOneWidget);
   });
 
   testWidgets('explains an unreadable file, then carries on', (tester) async {
@@ -151,7 +148,7 @@ void main() {
     await open(tester, grade: (file) async => file.isEmpty ? throw UnreadableImage() : grading);
     await tap(tester, find.text('Choose image'));
     expect(
-      find.text('This phone cannot read that file as an image. Try a PNG or JPEG.'),
+      find.text('The file could not be read as an image. Choose a PNG or JPEG.'),
       findsOneWidget,
     );
     await tap(tester, find.bySemanticsLabel('Test slide 2'));
@@ -169,7 +166,7 @@ void main() {
     picker.failure = PlatformException(code: 'no_valid_image_uri');
     await open(tester);
     await tap(tester, find.text('Choose image'));
-    expect(find.text('That image could not be opened. Choose another one.'), findsOneWidget);
+    expect(find.text('The image could not be opened. Choose another one.'), findsOneWidget);
   });
 
   testWidgets('ignores a second tap while the gallery is opening', (tester) async {
@@ -198,15 +195,16 @@ void main() {
     final photo = XFile.fromData(Uint8List(0));
     picker.lost = LostDataResponse(file: photo, files: [photo], type: RetrieveType.image);
     await open(tester);
-    expect(
-      find.textContaining('It cannot tell whether this is a prostate biopsy.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('cannot verify that it shows prostate tissue'), findsOneWidget);
   });
 
   testWidgets('shows how it was tested', (tester) async {
     await open(tester);
     await tap(tester, find.text('About'));
+    expect(
+      find.textContaining('BSc research at Daffodil International University'),
+      findsOneWidget,
+    );
     expect(find.text('41% (38% to 44%)'), findsOneWidget);
     expect(find.text('70%'), findsOneWidget);
     expect(find.text('27%'), findsOneWidget);
