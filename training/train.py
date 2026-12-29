@@ -1,9 +1,10 @@
-"""Trains the thesis network on PANDA.
+"""Trains the network on tiles of the PANDA slides.
 
-    python training/train.py path/to/panda path/to/output
+    python training/train.py path/to/slides path/to/output
 """
 import os
 import sys
+import time
 from pathlib import Path
 
 os.environ["KERAS_BACKEND"] = "torch"
@@ -13,95 +14,120 @@ import torch
 import torch.nn.functional as F
 from sklearn.metrics import cohen_kappa_score
 
-from data import duplicate_groups, load, split
+from data import batches, load
+from network import build
+from tiles import LIMIT
 
-EPOCHS, BATCH, VERSIONS = 45, 16, 5
-
-
-def build():
-    layers = keras.layers
-    model = keras.Sequential([keras.Input((224, 224, 3)), layers.Rescaling(1 / 255)])
-    for filters in (32, 64, 128):
-        model.add(layers.Conv2D(filters, 3, activation="relu"))
-        model.add(layers.MaxPooling2D())
-        model.add(layers.MaxPooling2D())
-    model.add(layers.Flatten())
-    model.add(layers.Dense(256, activation="relu"))
-    model.add(layers.Dropout(0.5))
-    model.add(layers.Dense(6, activation="softmax"))
-    return model
+EPOCHS, SLIDES, RATE, WARM_UP = 14, 8, 2e-4, 0.06
+KERAS_NORM = keras.layers.BatchNormalization.call
 
 
-def recolour(x, version):
-    """Version 0 is the original. 1 to 4 change tone, brightness, contrast or focus."""
+def fast_norm(layer, x, training=None, mask=None):
+    """What Keras' own layer does, in one PyTorch call: twice the speed, half the memory."""
+    y = F.batch_norm(x.permute(0, 3, 1, 2), layer.moving_mean.value, layer.moving_variance.value,
+                     layer.gamma.value, layer.beta.value, bool(training and layer.trainable),
+                     1 - layer.momentum, layer.epsilon)
+    return y.permute(0, 2, 3, 1)
+
+
+def average(tile_scores, counts, slides):
+    """A slide's scores: the average of its tiles, without the white filling."""
+    tile_scores = tile_scores.reshape(slides, -1, 6)
+    real = torch.arange(tile_scores.shape[1], device=counts.device) < counts[:, None]
+    return (tile_scores * real[..., None]).sum(1) / counts[:, None]
+
+
+def distance(chances, grades):
+    """How far the chances are from the true grade. A sure answer that is 3 grades off costs 3."""
+    below = (torch.arange(5, device=grades.device) >= grades[:, None]).float()
+    return ((chances.cumsum(1)[:, :5] - below) ** 2).sum(1)
+
+
+def recolour(slides):
+    """Changes tone, brightness and contrast a little, the same way for a whole slide."""
     def between(low, high, channels=1):
-        return torch.empty(len(x), 1, 1, channels, device=x.device).uniform_(low, high)
+        return torch.empty(len(slides), 1, 1, 1, channels, device=slides.device).uniform_(low, high)
 
-    mean = x.mean((1, 2, 3), keepdim=True)
-    soft = F.avg_pool2d(x.permute(0, 3, 1, 2), 3, 1, 1, count_include_pad=False).permute(0, 2, 3, 1)
-    versions = torch.stack([
-        x,
-        x * between(0.85, 1.15, 3),
-        x * between(0.7, 1.3),
-        mean + (x - mean) * between(0.7, 1.3),
-        soft + (x - soft) * between(0, 2),
-    ])
-    return versions[version, torch.arange(len(x), device=x.device)].clamp(0, 255)
+    slides = slides * between(0.9, 1.1, 3) * between(0.85, 1.15)
+    mean = slides.mean((1, 2, 3, 4), keepdim=True)
+    return (mean + (slides - mean) * between(0.8, 1.2)).clamp(0, 255)
 
 
-def turn(x):
-    """Flips and quarter-turns each image at random, because a biopsy has no right way up."""
+def turn(tiles):
+    """Flips and quarter-turns each tile at random, because tissue has no right way up."""
     def half():
-        return torch.rand(len(x), 1, 1, 1, device=x.device) < 0.5
+        return torch.rand(len(tiles), 1, 1, 1, device=tiles.device) < 0.5
 
-    x = torch.where(half(), x.flip(1), x)
-    x = torch.where(half(), x.flip(2), x)
-    return torch.where(half(), x.transpose(1, 2), x)
+    tiles = torch.where(half(), tiles.flip(1), tiles)
+    tiles = torch.where(half(), tiles.flip(2), tiles)
+    return torch.where(half(), tiles.transpose(1, 2), tiles)
+
+
+def on_card(tiles, counts):
+    return torch.from_numpy(tiles).cuda().float(), torch.from_numpy(counts).cuda()
 
 
 @torch.no_grad()
-def predict(model, images):
-    return torch.cat([model(part.float(), training=False) for part in images.split(256)])
+def predict(model, files):
+    scores = []
+    for batch in batches(files, SLIDES):
+        tiles, counts = on_card(*batch)
+        scores.append(average(model(tiles.flatten(0, 1), training=False), counts, len(tiles)))
+    return torch.cat(scores)
 
 
-def fit(images, grades, train, val):
-    """Returns the model from the epoch with the lowest validation loss."""
-    images, grades = torch.tensor(images, device="cuda"), torch.tensor(grades, device="cuda")
-    train = torch.tensor(train, device="cuda")
-    model = build()
-    optimiser = torch.optim.Adam(model.parameters(), lr=0.001)
-    lowest, best = float("inf"), None
+def fit(train, val):
+    """Returns the network from the epoch with the lowest validation loss."""
+    rng = np.random.default_rng(42)
+    model, smooth = build("imagenet"), build()
+    smooth.set_weights(model.get_weights())
+    now, slow = [[w.value.data for w in m.weights] for m in (model, smooth)]
+    learned = [p for p in model.parameters() if p.requires_grad]
+    optimiser = torch.optim.AdamW([
+        {"params": [p for p in learned if p.ndim > 1], "weight_decay": 0.02},
+        {"params": [p for p in learned if p.ndim == 1], "weight_decay": 0},
+    ], lr=RATE, fused=True)
+    steps = EPOCHS * (len(train.files) // SLIDES)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(
+        optimiser, RATE, total_steps=steps, pct_start=WARM_UP, cycle_momentum=False)
+    truth = torch.from_numpy(val.grades).cuda()
+    lowest, best, step = float("inf"), None, 0
     for epoch in range(1, EPOCHS + 1):
-        right = 0
-        for picks in torch.randperm(len(train) * VERSIONS, device="cuda").split(BATCH):
-            rows = train[picks % len(train)]
-            batch = turn(recolour(images[rows].float(), picks // len(train)))
-            scores = model(batch, training=True)
-            loss = F.nll_loss(torch.log(scores + 1e-7), grades[rows])
+        start = time.time()
+        order = rng.permutation(len(train.files))[:steps // EPOCHS * SLIDES]
+        for i, batch in enumerate(batches([train.files[j] for j in order], SLIDES, rng)):
+            tiles, counts = on_card(*batch)
+            grades = torch.from_numpy(train.grades[order[i * SLIDES:(i + 1) * SLIDES]]).cuda()
+            tiles = turn(recolour(tiles).flatten(0, 1))
+            scores = average(model(tiles, training=True), counts, SLIDES)
+            loss = F.cross_entropy(scores, grades) + distance(scores.softmax(1), grades).mean()
             optimiser.zero_grad()
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(learned, 5)
             optimiser.step()
-            right += (scores.argmax(1) == grades[rows]).sum()
-        scores = predict(model, images[val])
-        val_loss = F.nll_loss(torch.log(scores + 1e-7), grades[val]).item()
-        guess, truth = scores.argmax(1).cpu(), grades[val].cpu()
-        print(f"epoch {epoch:2}  train {right.item() / len(train) / VERSIONS:.3f}  "
-              f"val {(guess == truth).float().mean():.3f}  val loss {val_loss:.3f}  "
-              f"kappa {cohen_kappa_score(truth, guess, weights='quadratic'):.3f}", flush=True)
+            schedule.step()
+            # The network that is kept is a running average, which jumps around less.
+            step += 1
+            torch._foreach_lerp_(slow, now, 1 - min(0.999, (1 + step) / (10 + step)))
+        scores = predict(smooth, val.files)
+        val_loss = F.cross_entropy(scores, truth).item()
+        guess = scores.argmax(1).cpu().numpy()
+        print(f"epoch {epoch:2}  val loss {val_loss:.3f}  right {(guess == val.grades).mean():.3f}  "
+              f"kappa {cohen_kappa_score(val.grades, guess, weights='quadratic'):.3f}  "
+              f"{time.time() - start:.0f} s", flush=True)
         if val_loss < lowest:
-            lowest, best = val_loss, model.get_weights()
-    model.set_weights(best)
-    return model
+            lowest, best = val_loss, smooth.get_weights()
+    smooth.set_weights(best)
+    return smooth
 
 
-def main(panda, output):
+def main(slides, output):
     keras.utils.set_random_seed(42)
-    ids, images, grades, hospital = load(panda)
-    train, val, test = split(grades, hospital, duplicate_groups(images))
-    model = fit(images, grades, train, val)
+    keras.mixed_precision.set_global_policy("mixed_bfloat16")
+    keras.layers.BatchNormalization.call = fast_norm
+    model = fit(load(slides, "train"), load(slides, "validation"))
     Path(output).mkdir(parents=True, exist_ok=True)
-    model.save(Path(output) / "prostadenet.keras")
-    np.savetxt(Path(output) / "test_ids.txt", ids[test], fmt="%s")
+    model.save_weights(Path(output) / "prostadenet.weights.h5")
 
 
 if __name__ == "__main__":
