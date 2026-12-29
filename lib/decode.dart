@@ -8,8 +8,22 @@ class UnreadableImage implements Exception {}
 /// Premultiplied RGBA pixels.
 typedef Pixels = ({Uint8List rgba, int width, int height});
 
-/// Longest side kept. A 48 megapixel photo needs 190 MB at full size.
-const _longestSide = 2048;
+/// Longest side kept. Many phones cannot hold a larger image on the graphics chip.
+const _longestSide = 8192;
+
+/// Most pixels kept, so an image takes at most 96 MB. A 48 megapixel photo needs 192 MB.
+const _mostPixels = 24000000;
+
+/// The size an image is read at. Slides keep their full size, because the network
+/// learned from tissue at one fixed scale.
+(int, int) fit(int width, int height) {
+  final scale = math.min(
+    _longestSide / math.max(width, height),
+    math.sqrt(_mostPixels / (width * height)),
+  );
+  if (scale >= 1) return (width, height);
+  return (math.max(1, (width * scale).round()), math.max(1, (height * scale).round()));
+}
 
 /// Decodes any image format the phone supports.
 Future<Pixels> decode(Uint8List file) async {
@@ -17,12 +31,8 @@ Future<Pixels> decode(Uint8List file) async {
     final codec = await ui.instantiateImageCodecWithSize(
       await ui.ImmutableBuffer.fromUint8List(file),
       getTargetSize: (width, height) {
-        final scale = _longestSide / math.max(width, height);
-        if (scale >= 1) return const ui.TargetImageSize();
-        return ui.TargetImageSize(
-          width: math.max(1, (width * scale).round()),
-          height: math.max(1, (height * scale).round()),
-        );
+        final (targetWidth, targetHeight) = fit(width, height);
+        return ui.TargetImageSize(width: targetWidth, height: targetHeight);
       },
     );
     final image = (await codec.getNextFrame()).image;

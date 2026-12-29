@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -91,6 +93,12 @@ void main() {
     expect(find.text('The pathologist said grade 0 too.'), findsOneWidget);
   });
 
+  testWidgets('never rounds up to completely sure', (tester) async {
+    await open(tester, grade: (_) async => const Grading(scores: [0.997, 0.003, 0, 0, 0, 0]));
+    expect(find.text('Means no cancer. The network is >99% sure.'), findsOneWidget);
+    expect(find.text('>99%'), findsOneWidget);
+  });
+
   testWidgets('grades another test slide when it is tapped', (tester) async {
     await open(tester);
     await tester.scrollUntilVisible(
@@ -104,6 +112,19 @@ void main() {
     expect(find.text('The pathologist said grade 5, so it is off by 1.'), findsOneWidget);
   });
 
+  testWidgets('says that grading takes a few seconds', (tester) async {
+    final second = Completer<Grading>();
+    final results = [Future.value(grading), second.future];
+    await open(tester, grade: (_) => results.removeAt(0));
+    await tap(tester, find.bySemanticsLabel('Test slide 2'));
+    expect(find.text('This runs on your phone and takes a few seconds.'), findsOneWidget);
+    expect(find.text('Grade 4'), findsNothing);
+
+    second.complete(grading);
+    await tester.pumpAndSettle();
+    expect(find.text('Grade 4'), findsOneWidget);
+  });
+
   testWidgets('grades my own image and warns what it cannot know', (tester) async {
     picker.picked = XFile.fromData(Uint8List(0));
     await open(tester);
@@ -114,6 +135,7 @@ void main() {
       find.textContaining('It cannot tell whether this is a prostate biopsy.'),
       findsOneWidget,
     );
+    expect(find.textContaining('about 2 µm per pixel'), findsOneWidget);
     expect(find.text('Your image'), findsOneWidget);
     expect(find.text('Slide'), findsNothing);
   });
@@ -157,9 +179,14 @@ void main() {
     expect(find.text('Grade 4'), findsOneWidget);
   });
 
-  test('carries the licences of the font and the AI engine', () async {
+  test('carries the licences of the font, the AI engine and the network', () async {
     final names = await bundledLicences().map((licence) => licence.packages.single).toList();
-    expect(names, ['IBM Plex Sans', 'LiteRT', 'LiteRT third-party code']);
+    expect(names, [
+      'IBM Plex Sans',
+      'LiteRT',
+      'LiteRT third-party code',
+      'EfficientNetV2 starting weights',
+    ]);
   });
 
   testWidgets('explains a phone the network cannot run on', (tester) async {

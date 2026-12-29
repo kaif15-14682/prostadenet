@@ -22,7 +22,7 @@ class Sample {
   /// The pathologist's grade.
   final int grade;
 
-  String get asset => 'assets/samples/$id.png';
+  String get asset => 'assets/samples/$id.jpg';
 }
 
 Future<List<Sample>> loadSamples() async {
@@ -66,13 +66,15 @@ Stream<LicenseEntry> bundledLicences() async* {
     ('IBM Plex Sans', 'ibm_plex_sans'),
     ('LiteRT', 'litert'),
     ('LiteRT third-party code', 'litert_third_party'),
+    ('EfficientNetV2 starting weights', 'efficientnetv2'),
   ]) {
     final text = await rootBundle.loadString('assets/licences/$file.txt');
     yield LicenseEntryWithLineBreaks([name], text);
   }
 }
 
-String percent(double share) => '${(share * 100).round()}%';
+/// 0.694 as "69%". Only a full 1 becomes "100%".
+String percent(double share) => share < 1 && share >= 0.995 ? '>99%' : '${(share * 100).round()}%';
 
 /// 1062 as "1,062".
 String thousands(int number) => '$number'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');

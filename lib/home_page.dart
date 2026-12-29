@@ -141,7 +141,7 @@ class _Result extends StatelessWidget {
             const SizedBox(width: 12),
             _Glass(
               caption: 'What the network sees',
-              child: grading?.cleaned == null ? null : RawImage(image: grading!.cleaned),
+              child: grading?.tiles == null ? null : RawImage(image: grading!.tiles),
             ),
           ],
         ),
@@ -153,7 +153,8 @@ class _Result extends StatelessWidget {
             children: switch (state) {
               GradingIdle() || GradingRunning() => [
                 Text('Grading', style: text.headlineLarge),
-                Text('This runs on your phone.', style: text.bodyLarge),
+                // No spinner: on an emulator it made the grading take 1.7 times as long.
+                Text('This runs on your phone and takes a few seconds.', style: text.bodyLarge),
               ],
               GradingFailed(:final problem) => [
                 Text('No grade', style: text.headlineLarge),
@@ -205,7 +206,8 @@ class _Result extends StatelessWidget {
           )
         else if (grading != null)
           Text(
-            'The network grades any image. It cannot tell whether this is a prostate biopsy.',
+            'The network grades any image. It cannot tell whether this is a prostate biopsy. '
+            'It only knows scans at about 2 µm per pixel.',
             style: text.bodyLarge,
           ),
         const SizedBox(height: 8),

@@ -48,17 +48,34 @@ class GradingCubit extends Cubit<GradingState> {
 
   final Future<Grading> Function(Uint8List file) _grade;
 
-  /// Grades [slide], unless another one is still being graded.
+  /// The slide the user wants to see. Null when nothing is being graded.
+  Slide? _wanted;
+
+  /// Grades [slide]. If another one is still being graded, its result is dropped.
   Future<void> grade(Slide slide) async {
-    if (state is GradingRunning) return;
+    final busy = _wanted != null;
+    _wanted = slide;
     emit(GradingRunning(slide));
+    if (busy) return;
+
+    GradingState result;
+    do {
+      slide = _wanted!;
+      result = await _result(slide);
+    } while (_wanted != slide);
+    _wanted = null;
+    // A camera or gallery error may have taken over the screen by now.
+    if (state is GradingRunning) emit(result);
+  }
+
+  Future<GradingState> _result(Slide slide) async {
     try {
-      emit(GradingDone(slide, await _grade(slide.file)));
+      return GradingDone(slide, await _grade(slide.file));
     } on UnreadableImage {
-      emit(const GradingFailed(Problem.unreadableImage));
+      return const GradingFailed(Problem.unreadableImage);
     } catch (error, stack) {
       addError(error, stack);
-      emit(const GradingFailed(Problem.networkUnavailable));
+      return const GradingFailed(Problem.networkUnavailable);
     }
   }
 

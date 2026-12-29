@@ -41,17 +41,18 @@ class AboutPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
                 body(
-                  'ProstadeNet is a small neural network from Sheikh Kaif’s BSc thesis at Daffodil '
-                  'International University (2025), trained again for this app. It gives a prostate '
-                  'biopsy a grade from 0 (no cancer) to 5 (most aggressive).',
+                  'ProstadeNet gives a prostate biopsy a grade from 0 (no cancer) to 5 (most '
+                  'aggressive). It grew out of Sheikh Kaif’s BSc thesis at Daffodil International '
+                  'University (2025). The thesis network got 36% of the test slides right. This '
+                  'version uses a larger network that reads the tissue close up.',
                 ),
                 body(
                   'This is a research demo. Never use it to make a decision about anyone’s health.',
                 ),
                 heading('How it was tested'),
                 body(
-                  'On ${thousands(report.slides)} biopsies kept out of training. Near-copies of training '
-                  'slides were kept out of the test too.',
+                  'On ${thousands(report.slides)} biopsies kept out of training. Slides that look like '
+                  'one of them were kept out of training too.',
                 ),
                 result(
                   '${percent(report.accuracy)} (${percent(report.low)} to ${percent(report.high)})',
@@ -68,8 +69,17 @@ class AboutPage extends StatelessWidget {
                 ),
                 heading('What it cannot do'),
                 body(
-                  'The network sees a whole biopsy shrunk to 224 by 224 pixels. Pathologists grade by '
-                  'the shape of single glands, and those are too small to see at that size.',
+                  'It only knows scans where one pixel is about 2 µm wide, like the test slides. At '
+                  'another zoom it still gives a grade, and may sound sure of it, but do not trust it.',
+                ),
+                body(
+                  'It learned from two hospitals and was tested on the same two. It may do worse on '
+                  'slides from anywhere else.',
+                ),
+                body(
+                  'It may also do worse on new patients. The slides come from 2,113 patients, about '
+                  'five each, and the public files do not say which belong together. So most patients '
+                  'in the test probably have other slides in training.',
                 ),
                 heading('Your images'),
                 body(
@@ -79,7 +89,8 @@ class AboutPage extends StatelessWidget {
                 body(
                   'The PANDA challenge, by Radboud University Medical Center and Karolinska '
                   'Institutet. The slides are shared under CC BY-NC-SA 4.0 '
-                  '(creativecommons.org/licenses/by-nc-sa/4.0) and shrunk to 512 by 512 pixels.',
+                  '(creativecommons.org/licenses/by-nc-sa/4.0). These are copies at a quarter of the '
+                  'full width and height.',
                 ),
                 body(
                   'Bulten, W. and others. Artificial intelligence for diagnosis and Gleason grading '
